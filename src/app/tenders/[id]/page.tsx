@@ -4,7 +4,24 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { ArrowLeft, Bookmark, BookmarkCheck, Calendar, ExternalLink, FileText, Info, Loader2, ShieldAlert } from 'lucide-react';
+import UpgradeModal from '@/app/components/UpgradeModal';
+import { 
+  ArrowLeft, 
+  Bookmark, 
+  BookmarkCheck, 
+  Calendar, 
+  ExternalLink, 
+  FileText, 
+  Info, 
+  Loader2, 
+  ShieldAlert, 
+  CheckCircle, 
+  AlertTriangle, 
+  HelpCircle, 
+  Printer,
+  Cpu,
+  Sparkles
+} from 'lucide-react';
 
 interface RawTenderDetails {
   source_tender_id: string;
@@ -28,7 +45,17 @@ interface Tender {
   deadline_urgency: 'red' | 'amber' | 'green';
   eligibility_hints: string[];
   tenders_raw: RawTenderDetails;
-  bookmarks?: { id: string }[];
+}
+
+interface FitScore {
+  id: string;
+  score: number;
+  verdict: "Strong fit" | "Likely eligible" | "Borderline" | "Not eligible";
+  reasons_for: string[];
+  reasons_against: string[];
+  missing_info: string[];
+  confidence: "high" | "medium" | "low";
+  profile_version: number;
 }
 
 export default function TenderDetailPage() {
@@ -39,9 +66,19 @@ export default function TenderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [session, setSession] = useState<any>(null);
   const [tender, setTender] = useState<Tender | null>(null);
+  const [profile, setProfile] = useState<any>(null);
+  const [fitScore, setFitScore] = useState<FitScore | null>(null);
+  const [hasChecklist, setHasChecklist] = useState(false);
+  const [generatingChecklist, setGeneratingChecklist] = useState(false);
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [bookmarkId, setBookmarkId] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
 
-  // Verify auth
+  // Upgrade limits modal
+  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
+  const [upgradeDescription, setUpgradeDescription] = useState('');
+
+  // 1. Session verification
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) {
@@ -52,21 +89,69 @@ export default function TenderDetailPage() {
     });
   }, [router]);
 
+  // 2. Fetch tender details, profile version, active fit score, and checklist presence
   const fetchTenderDetails = useCallback(async () => {
     if (!session || !id) return;
     setLoading(true);
 
     try {
-      const { data, error } = await supabase
+      // A. Fetch tender
+      const { data: tenderData, error: tenderErr } = await supabase
         .from('tenders')
-        .select('*, tenders_raw(*), bookmarks(id)')
+        .select('*, tenders_raw(*)')
         .eq('id', id)
         .single();
 
-      if (error) throw error;
-      setTender(data as any);
+      if (tenderErr) throw tenderErr;
+      setTender(tenderData as any);
+
+      // B. Fetch bookmark status
+      const { data: bookmarkData } = await supabase
+        .from('bookmarks')
+        .select('id')
+        .eq('tender_id', id)
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      setIsBookmarked(!!bookmarkData);
+      setBookmarkId(bookmarkData?.id || null);
+
+      // C. Fetch profile
+      const { data: profileData, error: profileErr } = await supabase
+        .from('company_profiles')
+        .select('*')
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      if (profileErr) throw profileErr;
+      setProfile(profileData);
+
+      if (profileData) {
+        // D. Fetch fit score matching profile version
+        const { data: scoreData, error: scoreErr } = await supabase
+          .from('fit_scores')
+          .select('*')
+          .eq('tender_id', id)
+          .eq('user_id', session.user.id)
+          .eq('profile_version', profileData.profile_version)
+          .maybeSingle();
+
+        if (scoreErr) throw scoreErr;
+        setFitScore(scoreData as FitScore | null);
+      }
+
+      // E. Check if checklist already exists
+      const { data: checklistData } = await supabase
+        .from('checklists')
+        .select('id')
+        .eq('tender_id', id)
+        .eq('user_id', session.user.id)
+        .maybeSingle();
+
+      setHasChecklist(!!checklistData);
+
     } catch (err) {
-      console.error('Error fetching tender details:', err);
+      console.error('Error fetching tender detail telemetry:', err);
     } finally {
       setLoading(false);
     }
@@ -76,27 +161,78 @@ export default function TenderDetailPage() {
     fetchTenderDetails();
   }, [fetchTenderDetails]);
 
+  // 3. Toggles bookmarks
   const toggleBookmark = async () => {
     if (!session || !tender) return;
-    
-    const isBookmarked = (tender.bookmarks?.length || 0) > 0;
-    const bookmarkId = tender.bookmarks?.[0]?.id;
 
     try {
       if (isBookmarked && bookmarkId) {
         const { error } = await supabase.from('bookmarks').delete().eq('id', bookmarkId);
         if (error) throw error;
+        setIsBookmarked(false);
+        setBookmarkId(null);
       } else {
-        const { error } = await supabase.from('bookmarks').insert({
+        const { data, error } = await supabase.from('bookmarks').insert({
           user_id: session.user.id,
           tender_id: tender.id,
-        });
+        }).select().single();
         if (error) throw error;
+        setIsBookmarked(true);
+        setBookmarkId(data.id);
       }
-      fetchTenderDetails();
     } catch (err) {
       console.error('Bookmark error:', err);
     }
+  };
+
+  // 4. Generate Pre-Qual Checklist
+  const handleGenerateChecklist = async () => {
+    if (!session || !tender) return;
+    setGeneratingChecklist(true);
+
+    try {
+      const response = await fetch('/api/checklists', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ tenderId: tender.id }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (data.error === 'limit_reached') {
+          setUpgradeDescription(data.message);
+          setIsUpgradeOpen(true);
+        } else {
+          alert(`Checklist generation failed: ${data.message || data.error}`);
+        }
+      } else {
+        alert('Pre-qualification checklist generated successfully!');
+        router.push(`/tenders/${tender.id}/checklist`);
+      }
+    } catch (err: any) {
+      alert(`Network error generating checklist: ${err.message || String(err)}`);
+    } finally {
+      setGeneratingChecklist(false);
+    }
+  };
+
+  // Nudge mappings to Profile Step indices
+  const getProfileStepLink = (text: string): number => {
+    const lower = text.toLowerCase();
+    if (lower.includes('turnover') || lower.includes('worth') || lower.includes('fy1') || lower.includes('fy2')) {
+      return 2;
+    }
+    if (lower.includes('category') || lower.includes('states serviceable') || lower.includes('serviceable states') || lower.includes('states') || lower.includes('project value')) {
+      return 3;
+    }
+    if (lower.includes('license') || lower.includes('iso') || lower.includes('mnre') || lower.includes('gst') || lower.includes('epf') || lower.includes('esi') || lower.includes('past projects') || lower.includes('government client')) {
+      return 4;
+    }
+    return 1;
   };
 
   const getUrgencyColor = (urg: string) => {
@@ -108,12 +244,22 @@ export default function TenderDetailPage() {
     }
   };
 
+  const getVerdictColor = (verd: string) => {
+    switch (verd) {
+      case 'Strong fit': return 'text-success border-success bg-green-950/20';
+      case 'Likely eligible': return 'text-success border-success/60 bg-green-950/10';
+      case 'Borderline': return 'text-warning border-warning bg-amber-950/20';
+      case 'Not eligible': return 'text-danger border-danger bg-red-950/20';
+      default: return 'text-muted border-border bg-card';
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-screen bg-background items-center justify-center text-foreground font-mono">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="animate-spin text-accent" size={32} />
-          <span>&gt;_ RETRIEVING DECRYPTED DATA PACKETS...</span>
+          <span>&gt;_ OPENING TELEMETRY DETAILS PANEL...</span>
         </div>
       </div>
     );
@@ -124,10 +270,7 @@ export default function TenderDetailPage() {
       <div className="flex min-h-screen bg-background items-center justify-center text-foreground font-mono p-4">
         <div className="text-center space-y-4">
           <ShieldAlert className="mx-auto text-red-500" size={48} />
-          <h2 className="text-xl font-bold uppercase">Tender Record Not Found</h2>
-          <p className="text-xs text-muted max-w-sm">
-            The requested database record is either offline or the signature could not be verified.
-          </p>
+          <h2 className="text-xl font-bold uppercase">Record Offline</h2>
           <Link href="/tenders" className="inline-block border border-border px-4 py-2 hover:bg-card-hover text-accent text-xs">
             [ BACK TO FEED ]
           </Link>
@@ -136,7 +279,8 @@ export default function TenderDetailPage() {
     );
   }
 
-  const isBookmarked = (tender.bookmarks?.length || 0) > 0;
+  // Borderline, Likely eligible, Strong fit qualify for checklist buttons
+  const qualifiesForChecklist = fitScore && fitScore.verdict !== 'Not eligible';
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-mono">
@@ -144,45 +288,49 @@ export default function TenderDetailPage() {
       <header className="border-b border-border bg-card px-4 py-3 sticky top-0 z-10">
         <div className="mx-auto max-w-7xl flex items-center justify-between">
           <Link href="/tenders" className="flex items-center gap-1.5 text-xs text-muted hover:text-accent font-semibold uppercase">
-            <ArrowLeft size={14} /> Back to feed
+            <ArrowLeft size={14} /> Back to dashboard
           </Link>
           <span className="text-[10px] text-muted hidden md:inline">
-            TENDER_UUID: {tender.id}
+            TENDER_ID: {tender.id}
           </span>
-          <button
-            onClick={toggleBookmark}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded border text-xs transition ${
-              isBookmarked 
-                ? 'text-accent border-accent/40 bg-accent/5' 
-                : 'text-muted border-border hover:text-accent hover:border-accent/20'
-            }`}
-          >
-            {isBookmarked ? (
-              <>
-                <BookmarkCheck size={14} /> [ BOOKMARKED ]
-              </>
-            ) : (
-              <>
-                <Bookmark size={14} /> [ BOOKMARK ]
-              </>
+          <div className="flex items-center gap-2">
+            {hasChecklist && (
+              <Link
+                href={`/tenders/${tender.id}/checklist`}
+                className="flex items-center gap-1 bg-success/20 hover:bg-success text-success hover:text-background px-3 py-1.5 rounded border border-success/30 text-xs font-bold uppercase transition"
+              >
+                <Printer size={12} /> [ Print Checklist ]
+              </Link>
             )}
-          </button>
+            <button
+              onClick={toggleBookmark}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded border text-xs transition ${
+                isBookmarked 
+                  ? 'text-accent border-accent/40 bg-accent/5' 
+                  : 'text-muted border-border hover:text-accent hover:border-accent/20'
+              }`}
+            >
+              {isBookmarked ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+              {isBookmarked ? '[ BOOKMARKED ]' : '[ BOOKMARK ]'}
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Main Container */}
       <main className="mx-auto max-w-4xl w-full flex-grow p-4 md:py-8 space-y-6">
+        
         {/* Core Header Card */}
         <section className="border border-border bg-card p-6 rounded space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[10px] font-bold border border-accent bg-accent/5 px-2.5 py-1 text-accent rounded uppercase">
-              SOURCE: {tender.tenders_raw.source.toUpperCase()}
+              {tender.tenders_raw.source.toUpperCase()}
             </span>
             <span className="text-[10px] bg-border/40 text-foreground/80 px-2.5 py-1 rounded uppercase">
-              CAT: {tender.work_category}
+              {tender.work_category}
             </span>
             <span className="text-[10px] bg-[#1e293b] text-accent px-2.5 py-1 rounded font-bold uppercase">
-              EST. VALUE: {tender.value_bucket}
+              {tender.value_bucket}
             </span>
           </div>
 
@@ -215,13 +363,155 @@ export default function TenderDetailPage() {
                 <div>
                   <span className="text-muted uppercase">Closing Deadline:</span>
                   <p className={`mt-0.5 font-bold border-l-2 pl-2 ${getUrgencyColor(tender.deadline_urgency)}`}>
-                    {new Date(tender.deadline).toLocaleDateString()} ({tender.deadline_urgency === 'red' ? 'URGENT' : tender.deadline_urgency === 'amber' ? 'CLOSING SOON' : 'FLEXIBLE'})
+                    {new Date(tender.deadline).toLocaleDateString()}
                   </p>
                 </div>
               </div>
             </div>
           </div>
         </section>
+
+        {/* STAGE 2: AI FIT-SCORING PANEL */}
+        {profile ? (
+          fitScore ? (
+            <section className="border border-border bg-card rounded overflow-hidden">
+              <div className="border-b border-border bg-card-hover px-5 py-3 flex justify-between items-center">
+                <span className="text-xs font-bold text-accent uppercase flex items-center gap-1.5">
+                  <Cpu size={14} /> AI Fit Evaluation Telemetry (Profile V{fitScore.profile_version})
+                </span>
+                <span className={`text-[10px] font-bold border px-2 py-0.5 rounded ${getVerdictColor(fitScore.verdict)}`}>
+                  {fitScore.score}% — {fitScore.verdict}
+                </span>
+              </div>
+
+              <div className="p-6 space-y-6">
+                
+                {/* Reasons Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+                  
+                  {/* Reasons For */}
+                  <div className="space-y-2.5">
+                    <span className="font-bold text-success uppercase block border-b border-success/20 pb-1">
+                      + Positive Eligibility Factors
+                    </span>
+                    {fitScore.reasons_for.length === 0 ? (
+                      <p className="text-muted italic">No specific positive matches detected.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {fitScore.reasons_for.map((r, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-foreground">
+                            <CheckCircle size={12} className="text-success mt-0.5 flex-shrink-0" />
+                            <span>{r}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* Reasons Against */}
+                  <div className="space-y-2.5">
+                    <span className="font-bold text-red-400 uppercase block border-b border-red-500/20 pb-1">
+                      - Eligibility Gaps & Risks
+                    </span>
+                    {fitScore.reasons_against.length === 0 ? (
+                      <p className="text-muted italic">No critical disqualifiers detected in summary.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {fitScore.reasons_against.map((r, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-foreground">
+                            <AlertTriangle size={12} className="text-red-400 mt-0.5 flex-shrink-0" />
+                            <span>{r}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+
+                {/* Missing Info / Nudge lists */}
+                {fitScore.missing_info.length > 0 && (
+                  <div className="border border-border/80 bg-background p-4 rounded text-xs space-y-2.5">
+                    <span className="font-bold text-accent uppercase block border-b border-border/40 pb-1 flex items-center gap-1.5">
+                      <HelpCircle size={12} /> Profile Improvement Nudges
+                    </span>
+                    <p className="text-muted leading-relaxed">
+                      We found missing parameters during evaluation. Fill out these details in your Profile Wizard to improve accuracy:
+                    </p>
+                    <ul className="space-y-2">
+                      {fitScore.missing_info.map((info, idx) => {
+                        const step = getProfileStepLink(info);
+                        return (
+                          <li key={idx} className="flex items-start justify-between gap-4 border-b border-border/40 pb-1.5 last:border-b-0 last:pb-0">
+                            <span className="text-foreground">{info}</span>
+                            <Link 
+                              href={`/profile?step=${step}`}
+                              className="text-[10px] text-accent hover:underline flex-shrink-0 font-bold"
+                            >
+                              [ Edit Step {step} ]
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Checklist trigger buttons */}
+                {qualifiesForChecklist && (
+                  <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-4 flex-wrap">
+                    <p className="text-[10px] text-muted max-w-md">
+                      This tender qualifies for pre-qualification checklist assembly. Assemble compliance requirements checklist.
+                    </p>
+                    {hasChecklist ? (
+                      <Link
+                        href={`/tenders/${tender.id}/checklist`}
+                        className="bg-success text-background px-4 py-2 rounded text-xs font-bold uppercase hover:bg-success/90 transition flex items-center gap-1"
+                      >
+                        <FileText size={12} /> View Pre-Qual Checklist
+                      </Link>
+                    ) : (
+                      <button
+                        disabled={generatingChecklist}
+                        onClick={handleGenerateChecklist}
+                        className="bg-accent text-background px-4 py-2 rounded text-xs font-bold uppercase hover:bg-accent-hover transition flex items-center gap-1 disabled:opacity-50"
+                      >
+                        {generatingChecklist ? (
+                          <>
+                            <Loader2 className="animate-spin" size={12} /> Assembling...
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles size={12} /> Generate Pre-Qual Checklist
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+              </div>
+            </section>
+          ) : (
+            <div className="border border-border bg-card p-5 rounded text-center text-xs text-muted font-mono uppercase space-y-2">
+              <p>Tender fit has not been scored against current profile version {profile.profile_version}.</p>
+              <Link href="/tenders" className="inline-block text-accent hover:underline">
+                [ Go back to matches feed to run scan ]
+              </Link>
+            </div>
+          )
+        ) : (
+          <div className="border border-amber-500/20 bg-amber-950/10 p-5 rounded text-xs text-amber-400 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <p className="leading-relaxed">
+              <strong>Profile Configuration Offline:</strong> Establish your company profile details to activate AI-powered fit-scoring analysis and pre-qualification checklists.
+            </p>
+            <Link 
+              href="/profile" 
+              className="bg-amber-400 text-background px-4 py-1.5 rounded font-bold uppercase text-[10px] hover:bg-amber-500 transition flex-shrink-0"
+            >
+              Configure Profile
+            </Link>
+          </div>
+        )}
 
         {/* AI Summarized Brief */}
         <section className="border border-border bg-card p-6 rounded space-y-3">
@@ -338,6 +628,14 @@ export default function TenderDetailPage() {
       <footer className="border-t border-border bg-card/30 py-4 text-center text-[10px] text-muted">
         <p>© ENERTENDER ANALYTICS TERMINAL</p>
       </footer>
+
+      {/* Upgrade Limit Modal */}
+      <UpgradeModal
+        isOpen={isUpgradeOpen}
+        onClose={() => setIsUpgradeOpen(false)}
+        title="CHECKLIST LIMIT EXHAUSTED"
+        description={upgradeDescription || "You have reached your free monthly checklist generation limit (2 checklists). Upgrade to Pro to compile unlimited requirements checklists."}
+      />
     </div>
   );
 }

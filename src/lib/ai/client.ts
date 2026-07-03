@@ -150,3 +150,108 @@ ${rawText}`;
     true
   );
 }
+
+interface AIFitScoreResponse {
+  score: number;
+  verdict: "Strong fit" | "Likely eligible" | "Borderline" | "Not eligible";
+  reasons_for: string[];
+  reasons_against: string[];
+  missing_info: string[];
+  confidence: "high" | "medium" | "low";
+}
+
+// Function helper for AI fit-scoring of a tender against a company profile
+export async function scoreTenderFit(
+  tender: { title: string; authority: string; work_category: string; value_bucket: string; deadline: string; summary: string; eligibility_hints: string[] },
+  profile: any
+): Promise<{ success: boolean; data?: AIFitScoreResponse; error?: string }> {
+  const systemPrompt = `You are an expert tender eligibility analyzer for India's energy sector.
+You will assess the fit of a tender against a company's profile.
+Your assessment MUST be based on the tender summary. Never claim absolute certainty about eligibility (e.g. use terms like "Likely eligible based on available info", "Borderline fit", "Not eligible").
+Your response must be ONLY a valid JSON object.
+Do NOT wrap the response in markdown fences (e.g. do not write \`\`\`json ... \`\`\`).
+Do NOT write any introductory or explanatory text.
+The JSON object MUST have the following keys:
+- "score": An integer between 0 and 100 representing the fit score (higher is better fit, where 80+ is strong fit, 60-79 is likely eligible, 40-59 is borderline, and <40 is not eligible).
+- "verdict": Must be exactly one of: "Strong fit", "Likely eligible", "Borderline", "Not eligible".
+- "reasons_for": An array of strings explaining why the company is a good fit (e.g., matching turnover, matching states, matching categories, matching technical experience).
+- "reasons_against": An array of strings explaining gaps or mismatches (e.g., turnover is lower than required, years operating is insufficient, lack of Class A license, states not serviceable).
+- "missing_info": An array of strings describing any details not found in the profile or tender that are crucial to confirm eligibility (e.g., "Verification of ISO 9001 certification details", "Tender EMD exemption criteria").
+- "confidence": Must be exactly one of: "high", "medium", "low". (Use "low" if the tender summary or profile is missing key details).`;
+
+  const userPrompt = `Company Profile:
+${JSON.stringify(profile, null, 2)}
+
+Tender Details:
+Title: ${tender.title}
+Authority: ${tender.authority}
+Category: ${tender.work_category}
+Value Bucket: ${tender.value_bucket}
+Deadline: ${tender.deadline}
+Summary: ${tender.summary}
+Eligibility Hints from Tender: ${JSON.stringify(tender.eligibility_hints)}`;
+
+  return callClaude<AIFitScoreResponse>(
+    MODEL_SCORING,
+    'Tender Fit-Scoring',
+    systemPrompt,
+    userPrompt,
+    true
+  );
+}
+
+interface AIChecklistResponse {
+  documents_required: { name: string; why: string; typically_sourced_from: string }[];
+  forms_to_fill: string[];
+  financial_instruments: { name: string; amount: string; mode: string }[];
+  timeline: { task: string; days_before_deadline: number }[];
+  red_flags: string[];
+}
+
+// Function helper for AI pre-qualification checklist generation
+export async function generatePreQualChecklist(
+  tender: { title: string; authority: string; work_category: string; value_bucket: string; deadline: string; summary: string; eligibility_hints: string[] },
+  profile: any
+): Promise<{ success: boolean; data?: AIChecklistResponse; error?: string }> {
+  const systemPrompt = `You are a bid-preparation copilot for India's energy sector tenders.
+Generate a comprehensive pre-qualification checklist for the given tender and the bidder's profile.
+Provide detailed lists of documents, forms, financial instruments, timeline tasks (working backwards from the deadline), and potential red flags.
+Your response must be ONLY a valid JSON object.
+Do NOT wrap the response in markdown fences (e.g. do not write \`\`\`json ... \`\`\`).
+Do NOT write any introductory or explanatory text.
+The JSON object MUST have the following keys:
+- "documents_required": An array of objects, where each object has:
+  - "name": The name of the document required (e.g., "Chartered Accountant Turnover Certificate").
+  - "why": Why it is needed (e.g., "To prove average annual turnover exceeds 5 Cr").
+  - "typically_sourced_from": Where the bidder can obtain it (e.g., "Company Auditor / CA", "Internal Finance Team", "State Licensing Board").
+- "forms_to_fill": An array of strings listing typical bidding templates or schedules to be completed (e.g., "Schedule A: Bid Submission Form", "Schedule B: Technical Details").
+- "financial_instruments": An array of objects, where each object has:
+  - "name": The name of the financial instrument (e.g., "Earnest Money Deposit (EMD)", "Performance Bank Guarantee").
+  - "amount": The amount required (e.g., "₹ 2,50,000" or "10% of contract value").
+  - "mode": The acceptable payment modes (e.g., "Demand Draft (DD)", "Bank Guarantee (BG)", "Online E-Payment").
+- "timeline": An array of objects, where each object has:
+  - "task": The step to be completed (e.g., "Submit pre-bid queries", "Request Bank Guarantee from bank", "Final online upload").
+  - "days_before_deadline": An integer representing how many days before the tender deadline this task should be completed (e.g., 10, 5, 1).
+- "red_flags": An array of strings highlighting critical, high-risk, or unusual clauses in the tender (e.g., "Severe Liquidated Damages clause (1% per week of delay)", "Strict local content / Make in India certification required").`;
+
+  const userPrompt = `Company Profile:
+${JSON.stringify(profile, null, 2)}
+
+Tender Details:
+Title: ${tender.title}
+Authority: ${tender.authority}
+Category: ${tender.work_category}
+Value Bucket: ${tender.value_bucket}
+Deadline: ${tender.deadline}
+Summary: ${tender.summary}
+Eligibility Hints: ${JSON.stringify(tender.eligibility_hints)}`;
+
+  return callClaude<AIChecklistResponse>(
+    MODEL_SCORING,
+    'Checklist Generation',
+    systemPrompt,
+    userPrompt,
+    true
+  );
+}
+
