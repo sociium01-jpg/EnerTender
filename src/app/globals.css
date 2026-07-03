@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  --background: #07090e;      /* Deep terminal black */
+  --foreground: #d2d6dc;      /* High contrast grey */
+  --card: #0f131a;            /* Cards and containers */
+  --card-hover: #161c26;      /* Active state cards */
+  --border: #1e2530;          /* Clean grid lines */
+  --accent: #f59e0b;          /* Bloomberg gold/amber */
+  --accent-hover: #d97706;    /* Darker amber */
+  --muted: #627285;           /* Dimmed labels */
+  
+  --success: #10b981;         /* Terminal green */
+  --warning: #f59e0b;         /* Terminal yellow */
+  --danger: #ef4444;          /* Terminal red */
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-hover: var(--card-hover);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-muted: var(--muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: 'Courier New', Courier, monospace, ui-sans-serif, system-ui;
+}
+
+/* Custom UI inputs & elements utility classes */
+input, select, textarea {
+  background-color: #0c0f16;
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  border-radius: 4px;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* Custom terminal scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}

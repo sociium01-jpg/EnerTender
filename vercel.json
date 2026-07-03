@@ -1,0 +1,24 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/scrape/seci",
+      "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/cron/scrape/gem",
+      "schedule": "35 0 * * *"
+    },
+    {
+      "path": "/api/cron/scrape/ntpc",
+      "schedule": "40 0 * * *"
+    },
+    {
+      "path": "/api/cron/scrape/tsspdcl",
+      "schedule": "45 0 * * *"
+    },
+    {
+      "path": "/api/cron/summarize",
+      "schedule": "0 1 * * *"
+    }
+  ]
+}
