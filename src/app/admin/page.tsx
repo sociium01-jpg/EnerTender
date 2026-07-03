@@ -51,6 +51,16 @@ export default function AdminDashboard() {
   const [scraperRuns, setScraperRuns] = useState<ScraperRun[]>([]);
   const [failedTenders, setFailedTenders] = useState<FailedTender[]>([]);
   const [aiUsage, setAiUsage] = useState<AiUsageRecord[]>([]);
+  const [metrics, setMetrics] = useState({
+    mrr: 0,
+    activePro: 0,
+    activeTeam: 0,
+    activeFree: 0,
+    digestsSent7d: 0,
+    claudeCostPerActive: 0,
+    scraperRuns7d: 0,
+    scraperFailures7d: 0
+  });
 
   // Telemetry triggers loading states
   const [triggeringScraper, setTriggeringScraper] = useState<Record<string, boolean>>({});
@@ -125,6 +135,77 @@ export default function AdminDashboard() {
 
       if (usageErr) throw usageErr;
       setAiUsage(usage || []);
+
+      // 4. Fetch subscriptions for Stage 3 Billing Metrics
+      const { data: subs, error: subsErr } = await supabase
+        .from('subscriptions')
+        .select('*');
+
+      let activePro = 0;
+      let activeTeam = 0;
+      let activeFree = 0;
+      let mrr = 0;
+
+      if (!subsErr && subs) {
+        subs.forEach((sub: any) => {
+          if (sub.status === 'active' || sub.status === 'grace') {
+            if (sub.plan === 'pro') {
+              activePro++;
+              const start = new Date(sub.created_at);
+              const end = new Date(sub.current_period_end);
+              const diffDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+              mrr += diffDays > 60 ? 2082.5 : 2499;
+            } else if (sub.plan === 'team') {
+              activeTeam++;
+              mrr += 5999;
+            } else {
+              activeFree++;
+            }
+          }
+        });
+      }
+
+      // 5. Fetch 7-day WhatsApp digest logs
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+      const { count: digestCount } = await supabase
+        .from('digest_log')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'sent')
+        .gte('sent_at', sevenDaysAgo.toISOString());
+
+      const digestsSent7d = digestCount || 0;
+
+      // 6. Claude Cost Per Active User
+      const totalClaudeCost = (usage || []).reduce((acc: number, curr: any) => acc + (curr.est_cost_inr || 0), 0);
+      const activePremiumUsers = activePro + activeTeam;
+      const claudeCostPerActive = activePremiumUsers > 0 ? (totalClaudeCost / activePremiumUsers) : 0;
+
+      // 7. Scraper 7-day health
+      const { data: runs7d } = await supabase
+        .from('scraper_runs')
+        .select('id, status')
+        .gte('ran_at', sevenDaysAgo.toISOString());
+
+      let scraperRuns7d = 0;
+      let scraperFailures7d = 0;
+
+      if (runs7d) {
+        scraperRuns7d = runs7d.length;
+        scraperFailures7d = runs7d.filter((r: any) => r.status === 'failed').length;
+      }
+
+      setMetrics({
+        mrr,
+        activePro,
+        activeTeam,
+        activeFree,
+        digestsSent7d,
+        claudeCostPerActive,
+        scraperRuns7d,
+        scraperFailures7d
+      });
 
     } catch (err) {
       console.error('Error fetching admin data:', err);
@@ -377,6 +458,43 @@ export default function AdminDashboard() {
               </div>
             </section>
           </div>
+
+          {/* Stage 3 Billing & Retention Metrics Section */}
+          <section className="border border-border bg-card p-5 rounded space-y-4">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-accent border-b border-border pb-2 flex items-center gap-1.5">
+              <TrendingUp size={16} /> Stage 3 Billing & Retention Metrics
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+              <div className="bg-background border border-border p-4 rounded text-center">
+                <span className="text-[10px] text-muted uppercase tracking-wider">MRR</span>
+                <div className="text-xl font-bold text-white mt-1">₹ {metrics.mrr.toLocaleString('en-IN')}</div>
+              </div>
+              <div className="bg-background border border-border p-4 rounded text-center">
+                <span className="text-[10px] text-muted uppercase tracking-wider">Subscribers</span>
+                <div className="text-sm font-bold text-white mt-1">
+                  Pro: {metrics.activePro} | Team: {metrics.activeTeam}
+                </div>
+                <div className="text-[10px] text-muted mt-1">Free Sandbox: {metrics.activeFree}</div>
+              </div>
+              <div className="bg-background border border-border p-4 rounded text-center">
+                <span className="text-[10px] text-muted uppercase tracking-wider">Digests (7d)</span>
+                <div className="text-xl font-bold text-white mt-1">{metrics.digestsSent7d} Sent</div>
+              </div>
+              <div className="bg-background border border-border p-4 rounded text-center">
+                <span className="text-[10px] text-muted uppercase tracking-wider">Claude / User</span>
+                <div className="text-xl font-bold text-white mt-1">₹ {metrics.claudeCostPerActive.toFixed(2)}</div>
+              </div>
+              <div className="bg-background border border-border p-4 rounded text-center">
+                <span className="text-[10px] text-muted uppercase tracking-wider">Scraper Health (7d)</span>
+                <div className="text-sm font-bold text-white mt-1">
+                  {metrics.scraperRuns7d} Runs
+                </div>
+                <div className="text-[10px] text-red-400 mt-1">
+                  {metrics.scraperFailures7d} Failures ({metrics.scraperRuns7d > 0 ? ((metrics.scraperFailures7d / metrics.scraperRuns7d) * 100).toFixed(0) : 0}% rate)
+                </div>
+              </div>
+            </div>
+          </section>
 
           {/* Middle Panel: Scraper Runs Logs */}
           <section className="border border-border bg-card p-5 rounded space-y-4">

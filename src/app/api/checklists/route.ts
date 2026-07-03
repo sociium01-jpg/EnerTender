@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServiceRole } from '@/lib/supabase';
 import { generatePreQualChecklist } from '@/lib/ai/client';
+import { getUserPlan, PLAN_CONFIGS } from '@/lib/billing';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,13 +85,15 @@ export async function POST(request: NextRequest) {
       counter = newCounter;
     }
 
-    const limit = 2;
+    const sub = await getUserPlan(userId, supabase);
+    const planConfig = PLAN_CONFIGS[sub.plan || 'free'] || PLAN_CONFIGS.free;
+    const limit = planConfig.checklistsLimit;
     const currentUsed = counter.checklists_used;
 
     if (currentUsed >= limit) {
       return NextResponse.json({ 
         error: 'limit_reached', 
-        message: 'Monthly checklist generation limit reached (2/2). Upgrade to Pro to generate more.',
+        message: `Monthly checklist generation limit reached (${limit}/${limit}) for plan ${planConfig.name.toUpperCase()}. Upgrade to Pro to generate more.`,
         limit,
         used: currentUsed
       }, { status: 403 });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServiceRole } from '@/lib/supabase';
 import { scoreTenderFit } from '@/lib/ai/client';
+import { getUserPlan, PLAN_CONFIGS } from '@/lib/billing';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,13 +69,16 @@ export async function GET(request: NextRequest) {
       counter = newCounter;
     }
 
-    const limit = 10;
+    // Resolve user plan and dynamic limits
+    const sub = await getUserPlan(userId, supabase);
+    const planConfig = PLAN_CONFIGS[sub.plan || 'free'] || PLAN_CONFIGS.free;
+    const limit = planConfig.fitScoresLimit;
     const currentUsed = counter.fit_scores_used;
 
     if (currentUsed >= limit) {
       return NextResponse.json({ 
         error: 'limit_reached', 
-        message: 'Monthly fit-scoring limit reached (10/10). Upgrade to Pro to score more.',
+        message: `Monthly fit-scoring limit reached (${limit}/${limit}) for plan ${planConfig.name.toUpperCase()}. Upgrade to Pro to score more.`,
         limit,
         used: currentUsed
       }, { status: 403 });
@@ -190,6 +194,54 @@ export async function GET(request: NextRequest) {
         } else {
           scoredCount++;
           results.push({ tender_id: tender.id, score: aiScore.score, verdict: aiScore.verdict });
+
+          // --- PRIORITY ALERTS CHECK ---
+          if (
+            (sub.plan === 'pro' || sub.plan === 'team') && 
+            aiScore.score >= 80
+          ) {
+            // Check user priority alert settings
+            const { data: settings } = await supabase
+              .from('user_settings')
+              .select('*')
+              .eq('user_id', userId)
+              .maybeSingle();
+
+            if (settings && settings.priority_alerts_opt_in && settings.whatsapp_number) {
+              const deadlineDate = new Date(tender.deadline);
+              const daysToDeadline = Math.ceil((deadlineDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+
+              if (daysToDeadline > 0 && daysToDeadline < 10) {
+                // Idempotency check: see if already sent using digest_log with tender.id as digest_date
+                const { data: existingLog } = await supabase
+                  .from('digest_log')
+                  .select('id')
+                  .eq('user_id', userId)
+                  .eq('digest_date', tender.id)
+                  .eq('channel', 'whatsapp_priority')
+                  .maybeSingle();
+
+                if (!existingLog) {
+                  const link = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://enertender.co'}/tenders/${tender.id}`;
+                  const messageText = `🔆 EnerTender Priority Alert — ${now.toLocaleDateString('en-IN')}\n\nUrgent high-fit tender matched:\n\n${tender.title}\nAuthority: ${tender.authority}\nFit Score: ${aiScore.score}%\nDeadline: ${new Date(tender.deadline).toLocaleDateString('en-IN')} (${daysToDeadline} days remaining)\n\nDetails: ${link}`;
+                  
+                  const { getWhatsAppSender } = await import('@/lib/messaging');
+                  const sender = getWhatsAppSender();
+                  const sendRes = await sender.send(settings.whatsapp_number, messageText);
+
+                  await supabase
+                    .from('digest_log')
+                    .insert({
+                      user_id: userId,
+                      digest_date: tender.id,
+                      tender_ids: [tender.id],
+                      channel: 'whatsapp_priority',
+                      status: sendRes.success ? 'sent' : 'failed'
+                    });
+                }
+              }
+            }
+          }
         }
       } else {
         console.error(`AI scoring failed for tender ${tender.id}:`, result.error);

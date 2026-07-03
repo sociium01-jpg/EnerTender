@@ -18,7 +18,8 @@ import {
   ChevronDown, 
   ChevronUp, 
   Award,
-  Loader2
+  Loader2,
+  ShieldAlert
 } from 'lucide-react';
 
 const CATEGORIES = ["Solar EPC", "Transmission", "O&M", "Supply — Equipment", "Metering", "Civil", "Other"];
@@ -85,6 +86,7 @@ export default function TendersFeed() {
   // Upgrade Modal State
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const [upgradeDescription, setUpgradeDescription] = useState('');
+  const [deadlineAlerts, setDeadlineAlerts] = useState<Tender[]>([]);
 
   // 1. Session verification
   useEffect(() => {
@@ -245,11 +247,40 @@ export default function TendersFeed() {
     }
   }, [session, search, category, valueBucket, authority, urgency, sortBy, page]);
 
+  const fetchDeadlineAlerts = useCallback(async () => {
+    if (!session) return;
+    try {
+      const { data: bms, error } = await supabase
+        .from('bookmarks')
+        .select('*, tenders(*)')
+        .eq('user_id', session.user.id);
+
+      if (error) throw error;
+
+      const now = new Date();
+      const threeDaysFromNow = new Date();
+      threeDaysFromNow.setDate(threeDaysFromNow.getDate() + 3);
+
+      const alerts = (bms || [])
+        .filter((b: any) => b.tenders !== null)
+        .map((b: any) => b.tenders)
+        .filter((t: any) => {
+          const dl = new Date(t.deadline);
+          return dl > now && dl <= threeDaysFromNow;
+        });
+
+      setDeadlineAlerts(alerts);
+    } catch (err) {
+      console.error('Error fetching deadline alerts:', err);
+    }
+  }, [session]);
+
   useEffect(() => {
     if (session) {
       loadProfileAndMatches();
+      fetchDeadlineAlerts();
     }
-  }, [session, loadProfileAndMatches]);
+  }, [session, loadProfileAndMatches, fetchDeadlineAlerts]);
 
   useEffect(() => {
     if (session && activeTab === 'all') {
@@ -366,6 +397,12 @@ export default function TendersFeed() {
                 [ COMPLETE PROFILE WIZARD ]
               </Link>
             )}
+            <Link 
+              href="/billing" 
+              className="text-xs border border-border px-2 py-1 rounded text-muted hover:text-accent mr-1"
+            >
+              [ BILLING ]
+            </Link>
             <Link 
               href="/admin" 
               className="text-xs border border-border px-2 py-1 rounded text-muted hover:text-accent"
@@ -533,6 +570,28 @@ export default function TendersFeed() {
         {/* Right column: Tenders dashboard */}
         <section className="lg:col-span-3 space-y-4">
           
+          {/* Deadline Alerts Warning Banner */}
+          {deadlineAlerts.length > 0 && (
+            <div className="border border-red-500/30 bg-red-950/20 p-4 rounded text-xs text-red-400 space-y-2">
+              <span className="font-bold uppercase tracking-wider flex items-center gap-1.5 text-red-300">
+                <ShieldAlert size={14} className="animate-pulse" /> URGENT BID DEADLINE WARNINGS
+              </span>
+              <ul className="space-y-1.5 pl-4 list-disc">
+                {deadlineAlerts.map(t => {
+                  const daysLeft = Math.ceil((new Date(t.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+                  return (
+                    <li key={t.id}>
+                      <Link href={`/tenders/${t.id}`} className="hover:underline font-bold uppercase text-red-200">
+                        {t.title}
+                      </Link>
+                      <span className="text-muted"> — Closes in {daysLeft} days ({new Date(t.deadline).toLocaleDateString('en-IN')})</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           {/* Main Dashboard Navigation tabs */}
           <div className="flex border-b border-border pb-1">
             <button
