@@ -8,18 +8,18 @@ import {
   Database, 
   Cpu, 
   MessageSquare, 
-  Award, 
-  ShieldCheck 
+  ShieldCheck,
+  CheckCircle2
 } from 'lucide-react';
 
 export default function LandingPage() {
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
-  // Interactive Parallax mouse-tilt tracker
+  // 3D Parallax Mouse Tracking
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
-      const x = (e.clientX - window.innerWidth / 2) / 60;
-      const y = (e.clientY - window.innerHeight / 2) / 60;
+      const x = (e.clientX - window.innerWidth / 2) / 70;
+      const y = (e.clientY - window.innerHeight / 2) / 70;
       setMousePos({ x, y });
     };
     window.addEventListener('mousemove', handleMouseMove);
@@ -27,240 +27,227 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#07090e] text-foreground font-mono overflow-hidden relative selection:bg-accent selection:text-background">
+    <div className="flex flex-col min-h-screen bg-[#030307] text-white overflow-hidden relative selection:bg-white selection:text-black">
       
-      {/* 3D Receding Wireframe Grid Landscape Background */}
+      {/* 3D Immersive Apple-style Backdrop */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
         
-        {/* Horizon Radial Glow */}
-        <div className="absolute top-[35%] left-1/2 -translate-x-1/2 w-[80vw] h-[40vw] bg-radial-glow opacity-30 blur-[80px]" />
+        {/* Soft, High-End Ambient Backlight Gradients (Apple/Google style) */}
+        <div className="absolute top-[20%] left-[25%] -translate-x-1/2 -translate-y-1/2 w-[70vw] h-[70vw] rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.06)_0%,transparent_70%)] blur-3xl" />
+        <div className="absolute top-[35%] left-[75%] -translate-x-1/2 -translate-y-1/2 w-[60vw] h-[60vw] rounded-full bg-[radial-gradient(circle,rgba(245,158,11,0.05)_0%,transparent_70%)] blur-3xl" />
 
-        {/* 3D perspective grid container */}
+        {/* 3D Receding Horizon Grid */}
         <div 
-          className="absolute inset-0 origin-center transition-transform duration-200 ease-out"
+          className="absolute inset-0 origin-center transition-transform duration-300 ease-out"
           style={{
-            perspective: '800px',
-            transform: `rotateX(${65 + mousePos.y}deg) translateY(-80px) rotateZ(${-mousePos.x * 0.5}deg)`,
+            perspective: '1000px',
+            transform: `rotateX(${62 + mousePos.y}deg) translateY(-60px) rotateZ(${-mousePos.x * 0.4}deg)`,
           }}
         >
-          {/* receding lines grid */}
-          <div className="w-[200vw] h-[200vh] -left-1/2 -top-1/2 absolute bg-grid-lines animate-grid-flow" />
+          {/* Subtle Receding Grid Mesh */}
+          <div className="w-[200vw] h-[200vh] -left-1/2 -top-1/2 absolute bg-subtle-grid animate-grid-flow" />
         </div>
 
-        {/* 3D Wind Mill & Solar Farm Vector Overlays */}
-        <div className="absolute inset-x-0 bottom-0 top-[20%] flex justify-between px-10 md:px-24 items-end z-0">
+        {/* Interactive 3D Energy Silhouettes */}
+        <div className="absolute inset-x-0 bottom-0 top-[25%] flex justify-between px-12 md:px-32 items-end z-0">
           
-          {/* Left Side: Turning Wind Turbines */}
+          {/* Left: Tilted windmills (neon line styling) */}
           <div 
-            className="flex items-end gap-12 transition-transform duration-300 ease-out"
+            className="flex items-end gap-16 transition-transform duration-500 ease-out"
             style={{
-              transform: `translateX(${mousePos.x * 1.5}px) translateY(${mousePos.y * 1}px)`,
+              transform: `translateX(${mousePos.x * 2.5}px) translateY(${mousePos.y * 1.5}px)`,
             }}
           >
             {/* Turbine 1 */}
-            <svg width="120" height="240" viewBox="0 0 100 200" className="opacity-40 hover:opacity-85 transition">
-              {/* Tower */}
-              <polygon points="48,200 52,200 51,90 49,90" fill="rgba(226, 183, 20, 0.4)" stroke="rgba(226, 183, 20, 0.8)" strokeWidth="1" />
-              {/* Blades Group */}
+            <svg width="140" height="280" viewBox="0 0 100 200" className="opacity-30 hover:opacity-60 transition duration-300">
+              <polygon points="49.2,200 50.8,200 50.3,90 49.7,90" fill="rgba(255, 255, 255, 0.15)" stroke="rgba(255, 255, 255, 0.4)" strokeWidth="0.5" />
               <g className="animate-spin-turbine origin-[50px_90px]">
-                {/* Hub */}
-                <circle cx="50" cy="90" r="3" fill="#e2b714" />
-                {/* Blade 1 */}
-                <path d="M50,90 C49,60 50,20 51,20 C51.5,20 51,60 50,90 Z" fill="rgba(226, 183, 20, 0.7)" />
-                {/* Blade 2 (Rotated 120deg) */}
-                <path d="M50,90 C76,105 110.6,125 110.6,126.5 C110.1,127 76,106 50,90 Z" transform="rotate(120, 50, 90)" fill="rgba(226, 183, 20, 0.7)" />
-                {/* Blade 3 (Rotated 240deg) */}
-                <path d="M50,90 C24,105 -10.6,125 -10.6,126.5 C-10.1,127 24,106 50,90 Z" transform="rotate(240, 50, 90)" fill="rgba(226, 183, 20, 0.7)" />
+                <circle cx="50" cy="90" r="2.5" fill="#ffffff" />
+                <path d="M50,90 C49.5,70 50,20 50.5,20 C50.8,20 50.5,70 50,90 Z" fill="rgba(255, 255, 255, 0.4)" />
+                <path d="M50,90 C76,105 110.6,125 110.6,126.5 C110.1,127 76,106 50,90 Z" transform="rotate(120, 50, 90)" fill="rgba(255, 255, 255, 0.4)" />
+                <path d="M50,90 C24,105 -10.6,125 -10.6,126.5 C-10.1,127 24,106 50,90 Z" transform="rotate(240, 50, 90)" fill="rgba(255, 255, 255, 0.4)" />
               </g>
             </svg>
 
-            {/* Turbine 2 (Smaller, Background) */}
-            <svg width="80" height="160" viewBox="0 0 100 200" className="opacity-25 hidden sm:block">
-              <polygon points="48,200 52,200 51,95 49,95" fill="rgba(226, 183, 20, 0.2)" stroke="rgba(226, 183, 20, 0.5)" strokeWidth="0.8" />
+            {/* Turbine 2 */}
+            <svg width="90" height="180" viewBox="0 0 100 200" className="opacity-20 hidden sm:block">
+              <polygon points="49.3,200 50.7,200 50.2,95 49.8,95" fill="rgba(255, 255, 255, 0.1)" stroke="rgba(255, 255, 255, 0.25)" strokeWidth="0.4" />
               <g className="animate-spin-turbine-fast origin-[50px_95px]">
-                <circle cx="50" cy="95" r="2.5" fill="#e2b714" />
-                <path d="M50,95 C49,70 50,30 51,30 C51.5,30 51,70 50,95 Z" fill="rgba(226, 183, 20, 0.5)" />
-                <path d="M50,95 C76,110 110.6,130 110.6,131.5 C110.1,132 76,111 50,95 Z" transform="rotate(120, 50, 95)" fill="rgba(226, 183, 20, 0.5)" />
-                <path d="M50,95 C24,110 -10.6,130 -10.6,131.5 C-10.1,132 24,111 50,95 Z" transform="rotate(240, 50, 95)" fill="rgba(226, 183, 20, 0.5)" />
+                <circle cx="50" cy="95" r="2" fill="#ffffff" />
+                <path d="M50,95 C49.5,75 50,35 50.5,35 C50.8,35 50.5,75 50,95 Z" fill="rgba(255, 255, 255, 0.3)" />
+                <path d="M50,95 C76,110 110.6,130 110.6,131.5 C110.1,132 76,111 50,95 Z" transform="rotate(120, 50, 95)" fill="rgba(255, 255, 255, 0.3)" />
+                <path d="M50,95 C24,110 -10.6,130 -10.6,131.5 C-10.1,132 24,111 50,95 Z" transform="rotate(240, 50, 95)" fill="rgba(255, 255, 255, 0.3)" />
               </g>
             </svg>
           </div>
 
-          {/* Right Side: Angled Solar Panels Farm */}
+          {/* Right: Angled Solar Panels in Perspective */}
           <div 
-            className="flex items-end gap-6 transition-transform duration-300 ease-out"
+            className="flex items-end gap-10 transition-transform duration-500 ease-out"
             style={{
-              transform: `translateX(${-mousePos.x * 1.5}px) translateY(${mousePos.y * 1}px)`,
+              transform: `translateX(${-mousePos.x * 2.5}px) translateY(${mousePos.y * 1.5}px)`,
             }}
           >
-            <svg width="150" height="120" viewBox="0 0 150 120" className="opacity-30 hover:opacity-75 transition">
-              {/* Solar Array Grid in Perspective */}
-              <polygon points="10,110 70,60 140,60 90,110" fill="rgba(226, 183, 20, 0.15)" stroke="rgba(226, 183, 20, 0.6)" strokeWidth="1" />
-              {/* Panel divisions */}
-              <line x1="45" y1="110" x2="100" y2="60" stroke="rgba(226, 183, 20, 0.4)" strokeWidth="0.8" />
-              <line x1="70" y1="110" x2="120" y2="60" stroke="rgba(226, 183, 20, 0.4)" strokeWidth="0.8" />
-              <line x1="30" y1="90" x2="115" y2="90" stroke="rgba(226, 183, 20, 0.4)" strokeWidth="0.8" />
-              <line x1="50" y1="75" x2="130" y2="75" stroke="rgba(226, 183, 20, 0.4)" strokeWidth="0.8" />
-              {/* Support legs */}
-              <line x1="50" y1="110" x2="50" y2="120" stroke="rgba(226, 183, 20, 0.6)" />
-              <line x1="105" y1="60" x2="105" y2="90" stroke="rgba(226, 183, 20, 0.4)" />
+            <svg width="180" height="140" viewBox="0 0 150 120" className="opacity-20 hover:opacity-50 transition duration-300">
+              <polygon points="10,110 70,60 140,60 90,110" fill="rgba(255, 255, 255, 0.03)" stroke="rgba(255, 255, 255, 0.3)" strokeWidth="0.8" />
+              <line x1="45" y1="110" x2="100" y2="60" stroke="rgba(255, 255, 255, 0.2)" strokeWidth="0.5" />
+              <line x1="70" y1="110" x2="120" y2="60" stroke="rgba(255, 255, 255, 0.2)" strokeWidth="0.5" />
+              <line x1="30" y1="90" x2="115" y2="90" stroke="rgba(255, 255, 255, 0.2)" strokeWidth="0.5" />
+              <line x1="50" y1="75" x2="130" y2="75" stroke="rgba(255, 255, 255, 0.2)" strokeWidth="0.5" />
             </svg>
           </div>
         </div>
 
-        {/* Ambient Amber particles */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_30%,rgba(226,183,20,0.03)_1px,transparent_1px)] bg-[size:40px_40px] opacity-60" />
       </div>
 
       {/* Navigation Header */}
-      <header className="border-b border-border bg-card/60 backdrop-blur-md px-4 py-3 sticky top-0 z-10 no-print">
+      <header className="border-b border-white/[0.06] bg-black/25 backdrop-blur-xl px-6 py-4 sticky top-0 z-10 no-print">
         <div className="mx-auto max-w-7xl flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <span className="text-xl font-bold text-accent tracking-wider font-mono">
-              &gt;_ ENERTENDER
-            </span>
-          </div>
-          <div className="flex items-center space-x-4">
+          <Link href="/" className="text-lg font-bold tracking-tight hover:opacity-90 transition">
+            EnerTender
+          </Link>
+          <div className="flex items-center space-x-6 text-sm">
             <Link 
               href="/login" 
-              className="text-xs font-bold text-foreground hover:text-accent font-mono transition"
+              className="text-white/60 hover:text-white font-medium transition"
             >
-              [ LOGIN ]
+              Sign In
             </Link>
             <Link 
               href="/signup" 
-              className="bg-accent text-background px-3 py-1.5 text-xs font-bold rounded font-mono hover:bg-accent-hover transition flex items-center gap-1"
+              className="bg-white text-black px-4 py-2 rounded-full font-semibold hover:bg-white/90 transition shadow-lg shadow-white/5 text-xs"
             >
-              [ START TRIAL ]
+              Get Started
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero Section Container */}
-      <main className="flex-grow flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="max-w-4xl w-full text-center space-y-8">
+      {/* Main Content */}
+      <main className="flex-grow flex flex-col justify-center items-center py-16 px-6 relative z-10">
+        <div className="max-w-4xl w-full text-center space-y-10">
           
-          {/* Online telemetry active notice */}
-          <div className="inline-block border border-accent/40 bg-accent/5 px-4 py-1.5 rounded-full text-accent font-mono text-xs uppercase tracking-wider animate-pulse">
-            :: SYSTEM ACTIVE - 7-DAY FREE TRIAL IN FULL TELEMETRY ::
+          {/* Trial Pill Callout */}
+          <div className="inline-flex items-center gap-1.5 border border-white/[0.08] bg-white/[0.03] backdrop-blur-md px-4 py-1.5 rounded-full text-white/80 text-xs tracking-wide font-medium shadow-inner">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+            First 7 Days Free Trial
           </div>
           
-          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white font-mono uppercase leading-none">
-            AI-POWERED ELIGIBILITY ENGINE FOR <span className="text-accent">ENERGY TENDERS</span>
+          {/* Main Headline */}
+          <h1 className="text-4xl sm:text-7xl font-bold tracking-tight text-white max-w-3xl mx-auto leading-[1.05] font-sans">
+            AI eligibility engine for <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-300 to-indigo-300">energy bids.</span>
           </h1>
 
-          <p className="max-w-2xl mx-auto text-sm sm:text-base text-muted font-mono leading-relaxed">
-            Not a generic tender aggregator. EnerTender is an energy-vertical AI copilot that scores bid fit, builds pre-qualification checklists, and delivers directly to WhatsApp.
+          {/* Subtext */}
+          <p className="max-w-xl mx-auto text-sm sm:text-base text-white/50 leading-relaxed font-sans font-normal">
+            Verify turnovers, check electrical licenses, and generate interactive compliance checklists automatically. Scored and delivered directly to your WhatsApp.
           </p>
 
-          {/* CTA Group with trial callouts */}
-          <div className="flex flex-col items-center gap-4 mt-8">
-            <div className="flex flex-col sm:flex-row justify-center items-center gap-4 w-full max-w-lg">
+          {/* CTA Group */}
+          <div className="flex flex-col items-center gap-4 pt-4">
+            <div className="flex flex-col sm:flex-row justify-center items-center gap-4 w-full max-w-md">
               <Link 
                 href="/signup" 
-                className="w-full sm:w-auto flex-grow bg-accent text-background px-8 py-3.5 rounded font-bold font-mono text-sm hover:bg-accent-hover transition border border-accent shadow-md shadow-accent/20 flex items-center justify-center gap-2 uppercase"
+                className="w-full sm:w-auto flex-grow bg-white text-black hover:bg-white/90 py-3.5 px-8 rounded-full font-bold text-sm transition shadow-xl shadow-white/5 flex items-center justify-center gap-1.5"
               >
-                Start 7-Day Free Trial <ArrowRight size={16} />
+                Start Free Trial <ArrowRight size={14} />
               </Link>
               <Link 
                 href="/tenders" 
-                className="w-full sm:w-auto border border-border bg-card hover:bg-card-hover text-foreground hover:text-accent px-8 py-3.5 rounded font-semibold font-mono text-sm transition text-center uppercase"
+                className="w-full sm:w-auto border border-white/[0.08] bg-white/[0.02] backdrop-blur-md hover:bg-white/[0.06] text-white py-3.5 px-8 rounded-full font-semibold text-sm transition"
               >
-                Access Tender Feed
+                Access Feed
               </Link>
             </div>
             
-            <p className="text-[10px] text-muted flex items-center gap-1.5 uppercase font-mono">
-              <ShieldCheck size={12} className="text-success" /> 7 days free trial. No charge until day 8. Cancel anytime in one click.
+            <p className="text-[10px] text-white/40 flex items-center gap-1 uppercase font-medium">
+              <ShieldCheck size={11} className="text-success mr-0.5" /> No commitment. Cancel anytime in one click.
             </p>
           </div>
 
-          {/* Value Props / Wedges Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-12 border-t border-border/60 mt-16 text-left">
-            <div className="border border-border bg-card/45 backdrop-blur-sm p-5 rounded hover:border-accent/40 transition group">
-              <div className="p-2 w-fit rounded bg-accent/5 border border-accent/20 text-accent mb-3 group-hover:bg-accent/10 transition">
-                <Cpu size={18} />
+          {/* Feature Grid with Google/Apple styling */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-16 border-t border-white/[0.06] mt-20 text-left">
+            
+            <div className="border border-white/[0.05] bg-white/[0.02] backdrop-blur-md p-6 rounded-2xl hover:border-white/[0.12] transition duration-300 group">
+              <div className="p-2.5 w-fit rounded-xl bg-white/[0.03] border border-white/[0.06] text-white/90 mb-4 group-hover:bg-white/[0.06] transition duration-300">
+                <Cpu size={16} />
               </div>
-              <h3 className="text-accent font-mono font-bold mb-1.5 uppercase tracking-wide">
-                1. AI Fit-Scoring
+              <h3 className="text-sm font-semibold text-white/95 mb-1.5">
+                AI Fit-Scoring
               </h3>
-              <p className="text-xs text-muted font-mono leading-relaxed">
-                Scores tenders against turnovers, electrical license, net worth, and technical experience in seconds.
+              <p className="text-xs text-white/40 leading-relaxed font-sans">
+                Verifies bid suitability by matching complex tender specifications against company financials and qualifications.
               </p>
             </div>
 
-            <div className="border border-border bg-card/45 backdrop-blur-sm p-5 rounded hover:border-accent/40 transition group">
-              <div className="p-2 w-fit rounded bg-accent/5 border border-accent/20 text-accent mb-3 group-hover:bg-accent/10 transition">
-                <Database size={18} />
+            <div className="border border-white/[0.05] bg-white/[0.02] backdrop-blur-md p-6 rounded-2xl hover:border-white/[0.12] transition duration-300 group">
+              <div className="p-2.5 w-fit rounded-xl bg-white/[0.03] border border-white/[0.06] text-white/90 mb-4 group-hover:bg-white/[0.06] transition duration-300">
+                <Database size={16} />
               </div>
-              <h3 className="text-accent font-mono font-bold mb-1.5 uppercase tracking-wide">
-                2. Pre-Qual Checklists
+              <h3 className="text-sm font-semibold text-white/95 mb-1.5">
+                Pre-Qual Checklists
               </h3>
-              <p className="text-xs text-muted font-mono leading-relaxed">
-                Compiles interactive checklists of CA certifications, deposits, forms, and red flags directly from summary text.
+              <p className="text-xs text-white/40 leading-relaxed font-sans">
+                Assembles critical compliance checklists, financial instruments, timelines, and alert parameters automatically.
               </p>
             </div>
 
-            <div className="border border-border bg-card/45 backdrop-blur-sm p-5 rounded hover:border-accent/40 transition group">
-              <div className="p-2 w-fit rounded bg-accent/5 border border-accent/20 text-accent mb-3 group-hover:bg-accent/10 transition">
-                <MessageSquare size={18} />
+            <div className="border border-white/[0.05] bg-white/[0.02] backdrop-blur-md p-6 rounded-2xl hover:border-white/[0.12] transition duration-300 group">
+              <div className="p-2.5 w-fit rounded-xl bg-white/[0.03] border border-white/[0.06] text-white/90 mb-4 group-hover:bg-white/[0.06] transition duration-300">
+                <MessageSquare size={16} />
               </div>
-              <h3 className="text-accent font-mono font-bold mb-1.5 uppercase tracking-wide">
-                3. WhatsApp digests
+              <h3 className="text-sm font-semibold text-white/95 mb-1.5">
+                WhatsApp Delivery
               </h3>
-              <p className="text-xs text-muted font-mono leading-relaxed">
-                Get matching bids list and priority deadline alerts sent directly to your phone. Zero platform friction.
+              <p className="text-xs text-white/40 leading-relaxed font-sans">
+                Delivers daily match listings and urgent high-fit deadline alerts directly to your phone for frictionless reviews.
               </p>
             </div>
+
           </div>
 
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border bg-card/30 py-6 text-center text-xs text-muted font-mono relative z-10 no-print">
-        <div className="max-w-7xl mx-auto px-4">
-          <p>© {new Date().getFullYear()} ENERTENDER. GEOGRAPHY WEDGE: TELANGANA + NATIONAL BODIES (SECI/NTPC/GeM) ONLY.</p>
-          <p className="mt-1 text-red-500 text-[10px]">AI assessment based on tender summary. Always verify compliance specifications on official portals.</p>
+      <footer className="border-t border-white/[0.05] bg-black/40 py-8 text-center text-xs text-white/30 relative z-10 no-print font-sans">
+        <div className="max-w-7xl mx-auto px-6">
+          <p>© {new Date().getFullYear()} EnerTender. Regional wedge: Telangana + national bodies only.</p>
+          <p className="mt-1 text-white/20 text-[10px]">AI evaluations are advisory. Always verify requirements in official tender documentation.</p>
         </div>
       </footer>
 
-      {/* Dynamic Keyframe Injection and Custom styles */}
+      {/* Styles */}
       <style jsx global>{`
         /* Receding Grid CSS Animation */
-        .bg-grid-lines {
+        .bg-subtle-grid {
           background-image: 
-            linear-gradient(to right, rgba(226, 183, 20, 0.08) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(226, 183, 20, 0.08) 1px, transparent 1px);
-          background-size: 50px 50px;
-        }
-
-        .bg-radial-glow {
-          background: radial-gradient(circle, rgba(226, 183, 20, 0.15) 0%, transparent 70%);
+            linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+          background-size: 60px 60px;
         }
 
         @keyframes gridFlow {
           0% { transform: translateY(0); }
-          100% { transform: translateY(50px); }
+          100% { transform: translateY(60px); }
         }
 
         .animate-grid-flow {
-          animation: gridFlow 4s linear infinite;
+          animation: gridFlow 5s linear infinite;
         }
 
-        /* Turbine Blade Rotations Keyframes */
+        /* Turbine Blade Rotations */
         @keyframes spinTurbine {
           from { transform: rotate(0deg); }
           to { transform: rotate(360deg); }
         }
 
         .animate-spin-turbine {
-          animation: spinTurbine 12s linear infinite;
+          animation: spinTurbine 16s linear infinite;
         }
 
         .animate-spin-turbine-fast {
-          animation: spinTurbine 8s linear infinite;
+          animation: spinTurbine 11s linear infinite;
         }
       `}</style>
 
